@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#13294B" />
+  <title>SocietyCollect — Offline Field Collector</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SocietyCollect" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>SocietyCollect ERP</h1>
+      <div id="collectorBanner" style="font-size:11px;color:#CBD5E1;">Not signed in</div>
+    </div>
+    <span id="netBadge" class="badge online">ONLINE</span>
+  </header>
+
+  <div class="container">
+    <!-- LOGIN & SERVER CONFIG CARD -->
+    <section id="loginView" class="card">
+      <h2>Collector Sign-In &amp; Server Configuration</h2>
+      <p style="font-size:12px;color:#64748B;margin-top:0;">
+        Sign in once on office Wi-Fi to download donors, campaigns, open promises, and bank/gateway details.
+        After sign-in, this app works <b>100% offline</b> anywhere in the field (including Offline UPI QR &amp; SMS receipts).
+      </p>
+      <label for="cfgServerUrlLogin">Office ERP Server URL (Configurable)</label>
+      <input id="cfgServerUrlLogin" placeholder="http://192.168.29.190:8000" />
+      <div class="row">
+        <div>
+          <label for="loginCode">Collector Code</label>
+          <input id="loginCode" placeholder="COL-001" value="COL-001" />
+        </div>
+        <div>
+          <label for="loginPin">Collector PIN</label>
+          <input id="loginPin" type="password" placeholder="PIN" value="1111" />
+        </div>
+      </div>
+      <button class="btn-primary" id="btnLogin">Sign In &amp; Download Offline Bundle</button>
+      <button class="btn-outline" id="btnTestConn" type="button">Test Office Server Connection</button>
+      <div id="loginStatus" class="status-msg hidden"></div>
+    </section>
+
+    <!-- MAIN APP VIEWS -->
+    <main id="appView" class="hidden">
+      <div class="kpi-grid">
+        <div class="kpi"><div class="val" id="kpiPromises">0</div><div class="lbl">New Promises</div></div>
+        <div class="kpi"><div class="val" id="kpiQueued">0</div><div class="lbl">Unsynced Rcpts</div></div>
+        <div class="kpi"><div class="val" id="kpiCash">₹0</div><div class="lbl">Cash Held</div></div>
+        <div class="kpi"><div class="val" id="kpiUpi">₹0</div><div class="lbl">UPI / Bank</div></div>
+      </div>
+
+      <!-- TAB 1: STEP 1 — REGISTER DONOR & PROMISE FIRST -->
+      <section id="tabPromise" class="card">
+        <span class="step-chip">STEP 1 OF 2 — REGISTER PROMISE FIRST</span>
+        <h2>Register Donor &amp; Promised Donation</h2>
+        <p style="font-size:12px;color:#64748B;margin-top:0;">
+          Record the donor's promised amount first (works 100% offline), then proceed directly to Collect.
+        </p>
+
+        <label for="prDonor">Existing Donor (or leave blank for New Donor)</label>
+        <select id="prDonor"><option value="">-- Register New Donor --</option></select>
+
+        <div id="prWalkinFields">
+          <div class="row">
+            <div>
+              <label for="prNewName">Donor Full Name*</label>
+              <input id="prNewName" placeholder="Full Name" />
+            </div>
+            <div>
+              <label for="prNewPhone">Mobile / WhatsApp*</label>
+              <input id="prNewPhone" type="tel" placeholder="10-digit mobile" />
+            </div>
+          </div>
+          <label for="prNewZone">Ward / Area / Address (Optional)</label>
+          <input id="prNewZone" placeholder="e.g. Thangassery Ward 4" />
+        </div>
+
+        <label for="prCampaign">Campaign / Fund*</label>
+        <select id="prCampaign"></select>
+
+        <div class="row">
+          <div>
+            <label for="prAmount">Amount Promised / Offered (INR)*</label>
+            <input id="prAmount" type="number" step="0.01" min="1" placeholder="e.g. 10000" />
+          </div>
+          <div>
+            <label for="prDueDate">Promised Due Date</label>
+            <input id="prDueDate" type="date" />
+          </div>
+        </div>
+
+        <label for="prRemarks">Promise Notes (Optional)</label>
+        <input id="prRemarks" placeholder="e.g. Will pay 50% today, balance next month" />
+
+        <button class="btn-ok" id="btnPromiseAndCollect" type="button">Save Promise &amp; Go to Collect &rarr;</button>
+        <button class="btn-outline" id="btnPromiseOnly" type="button">Save Promise Only (Collect Later)</button>
+
+        <div id="promiseStatus" class="status-msg hidden"></div>
+
+        <!-- Immediate Promise Send Card -->
+        <div id="promiseSendCard" class="send-card hidden">
+          <h3>Promise Saved! Send Confirmation to Donor</h3>
+          <div id="promiseSendPreview" class="send-preview"></div>
+          <div class="row">
+            <button class="btn-wa" id="btnPrSendWa" type="button">Send WhatsApp</button>
+            <button class="btn-sms" id="btnPrSendSms" type="button">Send SMS (Offline)</button>
+          </div>
+          <button class="btn-primary" id="btnPrProceedCollect" type="button">Proceed to Collect Now &rarr;</button>
+        </div>
+      </section>
+
+      <!-- TAB 2: STEP 2 — COLLECT DONATION (PROMISED VS COLLECTED + SPLIT PAYMENT + OFFLINE QR) -->
+      <section id="tabCollect" class="card hidden">
+        <span class="step-chip">STEP 2 OF 2 — COLLECT PAYMENT</span>
+        <h2>Collect Donation &amp; Issue Receipt</h2>
+
+        <label for="selPledge">Registered Donor Promise (Select Promise First)</label>
+        <select id="selPledge"><option value="">-- Direct Collection (No Prior Promise) --</option></select>
+
+        <label for="selDonor">Donor</label>
+        <select id="selDonor"><option value="">-- New Walk-in Donor --</option></select>
+
+        <div id="walkinFields" class="row">
+          <div>
+            <label for="newDonorName">Donor Name*</label>
+            <input id="newDonorName" placeholder="Full name" />
+          </div>
+          <div>
+            <label for="newDonorPhone">Mobile / WhatsApp*</label>
+            <input id="newDonorPhone" type="tel" placeholder="10-digit mobile" />
+          </div>
+        </div>
+
+        <label for="selCampaign">Campaign / Fund</label>
+        <select id="selCampaign"></select>
+
+        <div class="row">
+          <div>
+            <label for="inpPromised">Amount Promised (INR)</label>
+            <input id="inpPromised" type="number" step="0.01" min="0" placeholder="Offered" />
+          </div>
+          <div>
+            <label for="inpAmount">Amount Collected Now (INR)*</label>
+            <input id="inpAmount" type="number" step="0.01" min="1" placeholder="Paid now" />
+          </div>
+        </div>
+
+        <div id="diffPill" class="diff-pill settled">
+          <span>Difference / Balance Pending</span>
+          <span id="diffAmountText">INR 0.00 (Settled)</span>
+        </div>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="chkSplitMode" />
+          <span>Split Payment (Multiple Modes: Cash + UPI + Bank/Cheque)</span>
+        </label>
+
+        <!-- SINGLE PAYMENT MODE -->
+        <div id="singleModePanel">
+          <div class="row">
+            <div>
+              <label for="selMode">Payment Mode</label>
+              <select id="selMode">
+                <option value="CASH">Cash</option>
+                <option value="UPI_QR">UPI QR</option>
+                <option value="BANK_TRANSFER">Bank Transfer / Gateway</option>
+                <option value="CHEQUE">Cheque</option>
+              </select>
+            </div>
+            <div>
+              <label for="selGateway">Payment Gateway / Bank</label>
+              <select id="selGateway"><option value="">-- Default --</option></select>
+            </div>
+          </div>
+          <label for="inpUtr">UPI UTR / Gateway Txn ID / Cheque No</label>
+          <input id="inpUtr" placeholder="Optional reference number" />
+        </div>
+
+        <!-- SPLIT PAYMENT BUILDER -->
+        <div id="splitModePanel" class="split-box hidden">
+          <div style="font-size:12px;font-weight:700;color:#13294B;margin-bottom:6px;">
+            Add Each Payment Mode Received (Sum Auto-Fills Collected Now)
+          </div>
+          <div class="row">
+            <div>
+              <label for="spMode" style="margin-top:2px;">Mode</label>
+              <select id="spMode">
+                <option value="CASH">Cash</option>
+                <option value="UPI_QR">UPI QR</option>
+                <option value="BANK_TRANSFER">Bank / Gateway</option>
+                <option value="CHEQUE">Cheque</option>
+              </select>
+            </div>
+            <div>
+              <label for="spAmt" style="margin-top:2px;">Amount (INR)</label>
+              <input id="spAmt" type="number" step="0.01" min="1" placeholder="e.g. 3000" />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label for="spGateway">Gateway / Bank</label>
+              <select id="spGateway"><option value="">-- Default --</option></select>
+            </div>
+            <div>
+              <label for="spRef">UTR / Cheque Ref</label>
+              <input id="spRef" placeholder="Optional Ref" />
+            </div>
+          </div>
+          <button class="btn-primary" id="btnAddSplitLeg" type="button" style="padding:8px;">+ Add Payment Leg</button>
+          <div id="splitLegsList" style="margin-top:8px;"></div>
+        </div>
+
+        <!-- Dynamic Society Bank / Gateway Details Box -->
+        <div id="bankDetailsBox" class="bank-info-box hidden"></div>
+
+        <label for="inpRemarks">Remarks</label>
+        <input id="inpRemarks" placeholder="Installment / notes" />
+
+        <div class="row">
+          <button class="btn-outline" id="btnGenQr" type="button">Show Offline UPI QR</button>
+          <button class="btn-ok" id="btnSaveReceipt" type="button">Save Receipt Offline</button>
+        </div>
+
+        <div id="qrBox" class="qr-box hidden">
+          <div style="font-weight:700;color:#13294B;margin-bottom:6px;" id="qrTitle">Scan to Pay via UPI</div>
+          <div id="qrContainer"></div>
+          <div id="qrUriText" style="font-size:11px;color:#475569;word-break:break-all;margin-top:6px;"></div>
+          <a id="upiDeepLink" href="#" class="btn-link btn-gold" style="margin-top:8px;padding:8px;">Open UPI App (GPay / PhonePe / Paytm)</a>
+        </div>
+
+        <div id="collectStatus" class="status-msg hidden"></div>
+
+        <!-- IMMEDIATE GUARANTEED MESSAGE DISPATCH CARD -->
+        <div id="receiptSendCard" class="send-card hidden">
+          <h3>Receipt Saved! Send Message to Donor Now</h3>
+          <div id="receiptSendPreview" class="send-preview"></div>
+          <div class="row">
+            <button class="btn-wa" id="btnRcptSendWa" type="button">Send WhatsApp</button>
+            <button class="btn-sms" id="btnRcptSendSms" type="button">Send SMS (Offline)</button>
+          </div>
+          <div class="row">
+            <button class="btn-outline" id="btnRcptNativeShare" type="button">Share (Any App)</button>
+            <button class="btn-outline" id="btnRcptCopy" type="button">Copy Message</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ALL OPEN PROMISES (SERVER + OFFLINE) -->
+      <section id="tabPledges" class="card hidden">
+        <h2>Open Donor Promises (Promised vs. Collected)</h2>
+        <button class="btn-primary" id="btnGoNewPromise" type="button" style="margin-top:0;margin-bottom:10px;">+ Register New Donor Promise</button>
+        <div id="pledgesList"></div>
+      </section>
+
+      <!-- TAB 4: OFFICE SYNC & CONFIGURABLE SERVER / BANK SETTINGS -->
+      <section id="tabSync" class="card hidden">
+        <h2>Daily Office Sync &amp; Device Setup</h2>
+        <p style="font-size:12px;color:#64748B;margin-top:0;">
+          All promises and receipts are stored safely on your device while away from the office.
+          Connect to Office Wi-Fi and tap Sync to upload everything cleanly (zero duplicates).
+        </p>
+        <button class="btn-gold" id="btnSyncNow">Run Daily Office Sync Now</button>
+        <div id="syncStatus" class="status-msg hidden"></div>
+        <div id="queueList" style="margin-top:12px;"></div>
+
+        <hr style="border:none;border-top:1px solid #CBD5E1;margin:16px 0;" />
+        <h2>Configurable Server &amp; Bank Settings</h2>
+        <label for="cfgServerUrlSettings">Office ERP Server URL</label>
+        <input id="cfgServerUrlSettings" placeholder="http://192.168.29.190:8000" />
+        <div class="row">
+          <button class="btn-outline" id="btnSaveServerUrl" type="button">Save Server URL</button>
+          <button class="btn-primary" id="btnRefreshMaster" type="button">Refresh Bank/Donor Data</button>
+        </div>
+        <div id="settingsStatus" class="status-msg hidden"></div>
+
+        <div id="configuredBanksSummary" class="bank-info-box" style="margin-top:10px;"></div>
+
+        <button class="btn-outline" id="btnLogout" style="margin-top:14px;">Switch Collector / Sign Out</button>
+      </section>
+    </main>
+  </div>
+
+  <nav id="navTabs" class="tabs hidden">
+    <button class="active" data-tab="tabPromise">1. Promise</button>
+    <button data-tab="tabCollect">2. Collect</button>
+    <button data-tab="tabPledges">3. Pledges</button>
+    <button data-tab="tabSync">4. Sync &amp; Setup</button>
+  </nav>
+
+  <script src="qrcode_offline.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

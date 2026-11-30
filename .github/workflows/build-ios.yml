@@ -1,0 +1,33 @@
+name: Build SocietyCollect iOS app (IPA for Sideloadly)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Create the Xcode project
+        run: xcodegen generate
+      - name: Build the app (unsigned; Sideloadly signs it with your Apple ID)
+        run: |
+          set -o pipefail
+          xcodebuild -project SocietyCollect.xcodeproj -scheme SocietyCollect -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 60
+      - name: Package the IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/SocietyCollect.app Payload/
+          zip -qry SocietyCollect-v1.0.3-iOS.ipa Payload
+          ls -la SocietyCollect-v1.0.3-iOS.ipa
+      - name: Upload the IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SocietyCollect-v1.0.3-iOS-IPA
+          path: SocietyCollect-v1.0.3-iOS.ipa

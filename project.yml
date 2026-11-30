@@ -1,0 +1,32 @@
+name: SocietyCollect
+options:
+  bundleIdPrefix: com.societyerp
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  SocietyCollect:
+    type: application
+    platform: iOS
+    sources:
+      - path: SocietyCollect
+        excludes:
+          - "www/**"
+          - "Info.plist"
+      - path: SocietyCollect/www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: SocietyCollect
+        PRODUCT_BUNDLE_IDENTIFIER: com.societyerp.collect
+        INFOPLIST_FILE: SocietyCollect/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: 1.0.3
+        CURRENT_PROJECT_VERSION: 103
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_ALLOWED: NO
+        DEVELOPMENT_TEAM: ""
+    scheme: {}
